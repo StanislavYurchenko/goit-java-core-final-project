@@ -7,58 +7,71 @@ public class Game {
     private static final String GIVE_UP = "здаюсь";
     private static final Set<Character> IGNORED_LETTERS = Set.of('ь', 'и', 'й');
 
-    private final Map<Character, List<String>> citiesMap;
+    private final Map<Character, List<City>> citiesMap;
     private final Set<String> usedCities = new HashSet<>();
     private final Random random = new Random();
 
     private char expectedLetter;
-    private int score;
+    private int playerScore;
+    private int computerScore;
+    private boolean finished;
 
-    public Game(Map<Character, List<String>> citiesMap) {
-        this.citiesMap = citiesMap;
+    public Game(Map<Character, List<City>> citiesMap) {
+        Objects.requireNonNull(citiesMap, "citiesMap must not be null");
+        Map<Character, List<City>> defensiveCopy = new HashMap<>();
+        citiesMap.forEach((key, value) -> defensiveCopy.put(key, List.copyOf(value)));
+        this.citiesMap = Map.copyOf(defensiveCopy);
     }
 
     public void start() {
         usedCities.clear();
         expectedLetter = '\0';
-        score = 0;
+        playerScore = 0;
+        computerScore = 0;
+        finished = false;
     }
 
     public MoveResult nextStep(String rawWord) {
-        if (rawWord == null) {
-            return new MoveResult(Result.NOT_ACCEPTABLE, null, expectedLetter, score);
+        if (finished) {
+            return new MoveResult(Result.GAME_ALREADY_FINISHED, null, expectedLetter, playerScore, computerScore);
         }
 
-        String word = rawWord.toLowerCase().strip();
-        Result validationResult = validate(word);
+        String normalizedWord = CityNameNormalizer.normalize(rawWord);
+        Result validationResult = validate(normalizedWord);
 
         if (validationResult != Result.CONTINUE) {
-            return new MoveResult(validationResult, null, expectedLetter, score);
+            if (validationResult == Result.LOSE) {
+                finished = true;
+            }
+            return new MoveResult(validationResult, null, expectedLetter, playerScore, computerScore);
         }
 
-        usedCities.add(word);
-        score++;
-        updateNextExpectedLetter(word);
+        usedCities.add(normalizedWord);
+        playerScore++;
+        updateNextExpectedLetter(normalizedWord);
 
-        Optional<String> computerChoice = pickComputerCity(expectedLetter);
+        Optional<City> computerChoice = pickComputerCity(expectedLetter);
         if (computerChoice.isEmpty()) {
-            return new MoveResult(Result.WIN, null, expectedLetter, score);
+            finished = true;
+            return new MoveResult(Result.WIN, null, expectedLetter, playerScore, computerScore);
         }
 
-        String computerCity = computerChoice.get();
-        usedCities.add(computerCity);
-        updateNextExpectedLetter(computerCity);
+        City computerCity = computerChoice.get();
+        usedCities.add(computerCity.normalizedName());
+        computerScore++;
+        updateNextExpectedLetter(computerCity.normalizedName());
 
         if (!hasAvailableCities(expectedLetter)) {
-            return new MoveResult(Result.LOSE, formatCityName(computerCity), expectedLetter, score);
+            finished = true;
+            return new MoveResult(Result.LOSE, computerCity.displayName(), expectedLetter, playerScore, computerScore);
         }
 
-        return new MoveResult(Result.CONTINUE, formatCityName(computerCity), expectedLetter, score);
+        return new MoveResult(Result.CONTINUE, computerCity.displayName(), expectedLetter, playerScore, computerScore);
     }
 
-    private Optional<String> pickComputerCity(char letter) {
-        List<String> available = citiesMap.getOrDefault(letter, Collections.emptyList()).stream()
-                .filter(city -> !usedCities.contains(city))
+    private Optional<City> pickComputerCity(char letter) {
+        List<City> available = citiesMap.getOrDefault(letter, Collections.emptyList()).stream()
+                .filter(city -> !usedCities.contains(city.normalizedName()))
                 .toList();
 
         if (available.isEmpty()) {
@@ -69,12 +82,12 @@ public class Game {
 
     private boolean hasAvailableCities(char letter) {
         return citiesMap.getOrDefault(letter, Collections.emptyList()).stream()
-                .anyMatch(city -> !usedCities.contains(city));
+                .anyMatch(city -> !usedCities.contains(city.normalizedName()));
     }
 
-    private void updateNextExpectedLetter(String word) {
-        for (int i = word.length() - 1; i >= 0; i--) {
-            char ch = word.charAt(i);
+    private void updateNextExpectedLetter(String normalizedWord) {
+        for (int i = normalizedWord.length() - 1; i >= 0; i--) {
+            char ch = normalizedWord.charAt(i);
             if (!IGNORED_LETTERS.contains(ch)) {
                 expectedLetter = ch;
                 return;
@@ -82,34 +95,33 @@ public class Game {
         }
     }
 
-    private Result validate(String word) {
-        if (Objects.equals(word, GIVE_UP)) {
+    private Result validate(String normalizedWord) {
+        if (Objects.equals(normalizedWord, GIVE_UP)) {
             return Result.LOSE;
         }
-        if (word.isEmpty() || (!usedCities.isEmpty() && word.charAt(0) != expectedLetter)) {
+        if (normalizedWord.isEmpty() || (!usedCities.isEmpty() && normalizedWord.charAt(0) != expectedLetter)) {
             return Result.NOT_ACCEPTABLE;
         }
-        if (usedCities.contains(word)) {
+        if (usedCities.contains(normalizedWord)) {
             return Result.USED;
         }
-        if (!citiesMap.getOrDefault(word.charAt(0), Collections.emptyList()).contains(word)) {
+        boolean exists = citiesMap.getOrDefault(normalizedWord.charAt(0), Collections.emptyList()).stream()
+                .anyMatch(city -> city.normalizedName().equals(normalizedWord));
+        if (!exists) {
             return Result.NOT_EXIST;
         }
         return Result.CONTINUE;
     }
 
-    private String formatCityName(String city) {
-        if (city == null || city.isEmpty()) {
-            return city;
-        }
-        return Character.toUpperCase(city.charAt(0)) + city.substring(1);
+    public int getPlayerScore() {
+        return playerScore;
     }
 
-    public int getScore() {
-        return score;
+    public int getComputerScore() {
+        return computerScore;
     }
 
-    public char getExpectedLetter() {
-        return expectedLetter;
+    public boolean isFinished() {
+        return finished;
     }
 }

@@ -1,49 +1,59 @@
 package ua.goit.loader;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import ua.goit.game.City;
 
-public class CitiesLoader {
-    public static Map<Character, List<String>> load(String filename) {
-        Map<Character, List<String>> citiesMap = new HashMap<>();
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+public final class CitiesLoader {
+
+    private CitiesLoader() {}
+
+    public static Map<Character, List<City>> load() throws CitiesLoadException {
+        return load("cities.txt");
+    }
+
+    public static Map<Character, List<City>> load(String filename) throws CitiesLoadException {
         String resourcePath = filename.startsWith("/") ? filename : "/" + filename;
 
         try (InputStream is = CitiesLoader.class.getResourceAsStream(resourcePath)) {
             if (is == null) {
-                throw new FileNotFoundException("Resource not found: " + filename);
+                throw new CitiesLoadException("Файл словника не знайдено: " + filename);
             }
-            String city;
+
+            Map<Character, List<City>> citiesMap = new HashMap<>();
+            Set<String> seenNormalized = new HashSet<>();
 
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                while((city = reader.readLine()) != null) {
-                    city = city.toLowerCase().trim();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String trimmed = line.strip();
+                    if (trimmed.isEmpty()) {
+                        continue;
+                    }
 
-                    if (!city.isEmpty()) {
-                        char firstCh = city.charAt(0);
-                        if (citiesMap.containsKey(firstCh)) {
-                            citiesMap.get(firstCh).add(city);
-                        } else {
-                            citiesMap.put(firstCh, new ArrayList<>(List.of(city)));
-                        }
+                    City city = new City(trimmed);
+                    if (!city.normalizedName().isEmpty() && seenNormalized.add(city.normalizedName())) {
+                        citiesMap.computeIfAbsent(city.firstLetter(), k -> new ArrayList<>()).add(city);
                     }
                 }
             }
 
+            if (citiesMap.isEmpty()) {
+                throw new CitiesLoadException("Файл словника порожній або не містить коректних назв міст: " + filename);
+            }
+
+            Map<Character, List<City>> unmodifiableMap = new HashMap<>();
+            citiesMap.forEach((key, list) -> unmodifiableMap.put(key, List.copyOf(list)));
+
+            return Map.copyOf(unmodifiableMap);
+
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new CitiesLoadException("Помилка читання файлу словника: " + filename, e);
         }
-
-        return citiesMap;
-
     }
-
-    public static Map<Character, List<String>> load() {
-        return load("cities.txt");
-    }
-
-    private CitiesLoader() {}
 }

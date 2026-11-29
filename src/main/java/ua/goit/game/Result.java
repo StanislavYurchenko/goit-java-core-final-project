@@ -6,5 +6,6 @@ public enum Result {
     CONTINUE,
     NOT_EXIST,
     USED,
-    NOT_ACCEPTABLE
+    NOT_ACCEPTABLE,
+    GAME_ALREADY_FINISHED
 }

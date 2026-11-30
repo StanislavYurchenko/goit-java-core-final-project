@@ -3,7 +3,6 @@ package ua.goit.ui;
 import javax.swing.*;
 import java.awt.*;
 import java.net.URL;
-import java.util.Objects;
 
 public final class UiTheme {
 
@@ -18,8 +17,7 @@ public final class UiTheme {
     public static final Font FONT_REGULAR = new Font("SansSerif", Font.PLAIN, 14);
     public static final Font FONT_BOLD = new Font("SansSerif", Font.BOLD, 14);
 
-    private UiTheme() {
-    }
+    private UiTheme() {}
 
     public static void applyLookAndFeel() {
         try {
@@ -30,6 +28,8 @@ public final class UiTheme {
 
     public static void applyAppIcon(JFrame frame) {
         Image icon = getAppIcon();
+        if (icon == null) return;
+
         frame.setIconImage(icon);
 
         if (Taskbar.isTaskbarSupported()) {
@@ -41,14 +41,15 @@ public final class UiTheme {
     }
 
     public static Icon createDialogIcon() {
-        return new ImageIcon(getAppIcon());
+        Image icon = getAppIcon();
+        return icon != null ? new ImageIcon(icon) : UIManager.getIcon("OptionPane.informationIcon");
     }
 
     public static Image getAppIcon() {
-        URL iconUrl = Objects.requireNonNull(
-                UiTheme.class.getResource("/city.png"),
-                "Файл іконки /city.png не знайдено в resources"
-        );
-        return new ImageIcon(iconUrl).getImage();
+        URL iconUrl = UiTheme.class.getResource("/city.png");
+        if (iconUrl == null) return null;
+
+        Image image = new ImageIcon(iconUrl).getImage();
+        return image.getWidth(null) > 0 ? image : null;
     }
 }

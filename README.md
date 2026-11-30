@@ -65,5 +65,5 @@ The packaged archive will be generated at ```build/libs/goit-java-core-final-pro
 Launch the JAR file from the terminal or double-click it in your file manager:
 
 ```bash
-java java -jar build/libs/goit-java-core-final-project-1.0-SNAPSHOT.jar
+java -jar build/libs/goit-java-core-final-project-1.0-SNAPSHOT.jar
 ```

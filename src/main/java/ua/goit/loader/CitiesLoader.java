@@ -1,6 +1,7 @@
 package ua.goit.loader;
 
 import ua.goit.game.City;
+import ua.goit.game.CityNameNormalizer;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -32,12 +33,12 @@ public final class CitiesLoader {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     String trimmed = line.strip();
-                    if (trimmed.isEmpty()) {
+                    if (!CityNameNormalizer.isValidCityName(trimmed)) {
                         continue;
                     }
 
                     City city = new City(trimmed);
-                    if (!city.normalizedName().isEmpty() && seenNormalized.add(city.normalizedName())) {
+                    if (seenNormalized.add(city.normalizedName())) {
                         citiesMap.computeIfAbsent(city.firstLetter(), k -> new ArrayList<>()).add(city);
                     }
                 }
